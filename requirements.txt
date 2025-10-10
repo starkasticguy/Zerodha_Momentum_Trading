@@ -1,0 +1,4 @@
+backtesting
+kiteconnect
+Flask
+pandas

@@ -1,14 +1,28 @@
-# config.py — development config (replace with your values locally)
+# ============================================================================
+# FILE 1: config.py
+# ============================================================================
+"""
+Configuration settings for the application
+"""
+
+# Zerodha API Credentials
 API_KEY = "pi2xk2iokf0u2nt3"
 API_SECRET = "ssifv93g7g6xo9lofpduwwzy4n45q3d2"
 
+# Database Configuration
+DATABASE_NAME = "banknifty_data.db"
 
-# Must exactly match your Kite app's Redirect URL setting
-REDIRECT_URL = "http://127.0.0.1:8750/kite/callback"
+# Token Storage
+TOKEN_FILE = "zerodha_token.json"
 
-# SQLite DB path (created automatically)
-DB_PATH = "market.db"
+# Bank Nifty Configuration
+INSTRUMENT_TOKEN = "260105"  # Bank Nifty
+DATA_INTERVAL = "15minute"
 
-# Absolute path to the token store (so server & script agree)
-from pathlib import Path
-TOKENS_FILE = str((Path(__file__).resolve().parent / "tokens.json").resolve())
+# RSI Settings
+RSI_PERIOD = 14
+RSI_OVERSOLD = 20
+RSI_OVERBOUGHT = 50
+
+# Data Fetching
+CHUNK_DAYS = 60  # Zerodha's limit per request
