@@ -8,6 +8,9 @@ SQL database operations for storing and retrieving data
 import sqlite3
 import pandas as pd
 import config
+from logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class DatabaseManager:
@@ -36,7 +39,7 @@ class DatabaseManager:
                 high REAL,
                 low REAL,
                 close REAL,
-                Returns REAL,
+                returns REAL,
                 volume INTEGER,
                 rsi REAL,
                 signal TEXT,
@@ -47,60 +50,82 @@ class DatabaseManager:
 
         conn.commit()
         conn.close()
-        print("✓ Database table ready")
+        logger.info("✓ Database table ready")
 
     def save_data(self, df):
-        """Save dataframe to SQL database"""
+        """Save dataframe to SQL database using UPSERT to handle duplicates"""
         conn = self.connect()
 
         try:
-            # Use replace to handle duplicates
-            df.to_sql('banknifty_data', conn, if_exists='append', index=False)
-
-            # Remove duplicates keeping the latest
+            # Prepare data for insertion
             cursor = conn.cursor()
-            cursor.execute('''
-                DELETE FROM banknifty_data
-                WHERE id NOT IN (
-                    SELECT MAX(id)
-                    FROM banknifty_data
-                    GROUP BY date
-                )
-            ''')
+
+            for _, row in df.iterrows():
+                cursor.execute('''
+                    INSERT INTO banknifty_data
+                    (date, open, high, low, close, returns, volume, rsi, signal, pnl)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(date) DO UPDATE SET
+                        open = excluded.open,
+                        high = excluded.high,
+                        low = excluded.low,
+                        close = excluded.close,
+                        returns = excluded.returns,
+                        volume = excluded.volume,
+                        rsi = excluded.rsi,
+                        signal = excluded.signal,
+                        pnl = excluded.pnl
+                ''', (
+                    row.get('date'),
+                    row.get('open'),
+                    row.get('high'),
+                    row.get('low'),
+                    row.get('close'),
+                    row.get('returns'),
+                    row.get('volume'),
+                    row.get('rsi'),
+                    row.get('signal'),
+                    row.get('pnl')
+                ))
 
             conn.commit()
-            print(f"✓ Saved {len(df)} records to database")
-            print(f"  Database: {self.db_name}")
+            logger.info(f"✓ Saved {len(df)} records to database")
+            logger.info(f"  Database: {self.db_name}")
 
         except Exception as e:
-            print(f"Error saving to database: {e}")
+            conn.rollback()
+            logger.error(f"Error saving to database: {e}")
+            raise
         finally:
             conn.close()
 
     def load_data(self, from_date=None, to_date=None):
-        """Load data from SQL database"""
+        """Load data from SQL database using parameterized queries"""
         conn = self.connect()
 
         query = "SELECT * FROM banknifty_data"
+        params = []
         conditions = []
 
         if from_date:
-            conditions.append(f"date >= '{from_date}'")
+            conditions.append("date >= ?")
+            params.append(from_date)
         if to_date:
-            conditions.append(f"date <= '{to_date}'")
+            conditions.append("date <= ?")
+            params.append(to_date)
 
         if conditions:
             query += " WHERE " + " AND ".join(conditions)
 
         query += " ORDER BY date"
 
-        df = pd.read_sql_query(query, conn)
+        df = pd.read_sql_query(query, conn, params=params)
         conn.close()
 
         if not df.empty:
-            print(f"✓ Loaded {len(df)} records from database")
+            logger.info(f"✓ Loaded {len(df)} records from database")
         else:
-            print("No data found in database")
+            logger.warning("No data found in database")
 
         return df
 
@@ -141,4 +166,4 @@ class DatabaseManager:
         cursor.execute("DELETE FROM banknifty_data")
         conn.commit()
         conn.close()
-        print("✓ All data cleared from database")
+        logger.warning("✓ All data cleared from database")

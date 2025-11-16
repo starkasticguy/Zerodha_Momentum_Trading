@@ -40,12 +40,26 @@ class ZerodhaBankNiftyApp:
 
         request_token = input("\nEnter request_token: ").strip()
 
-        if request_token:
+        # Validate request token
+        if not request_token:
+            print("Error: No request token provided!")
+            return False
+
+        if len(request_token) < 20:
+            print("Error: Request token appears too short. Please check and try again.")
+            return False
+
+        # Alphanumeric validation (Zerodha tokens are alphanumeric)
+        if not request_token.replace('_', '').replace('-', '').isalnum():
+            print("Error: Request token contains invalid characters.")
+            return False
+
+        try:
             self.auth.save_access_token(request_token)
             self.data_fetcher = BankNiftyDataFetcher(self.auth.get_kite_instance())
             return True
-        else:
-            print("No request token provided!")
+        except Exception as e:
+            print(f"Error during authentication: {e}")
             return False
 
     def fetch_and_save_data(self, years=2):
@@ -108,13 +122,12 @@ if __name__ == "__main__":
     if app.login():
         # Fetch and save data
         app.fetch_and_save_data(years=2)
-        df = app.view_data(from_date=start_date,to_date=end_date)
-        print("\n\n\n\nSiddhant Working Space")
-        print(df.shape,df.columns,df.head(2),df.tail(2))
 
         # View some data
-        #app.view_data()
-        print("Finished in", round(time.time()-past,4),"seconds")
+        df = app.view_data(from_date=start_date, to_date=end_date)
+
+        print(f"\nFinished in {round(time.time()-past, 4)} seconds")
+
     # Additional operations you can do:
     # app.data_fetcher.show_stats()
     # df = app.data_fetcher.load_from_database()

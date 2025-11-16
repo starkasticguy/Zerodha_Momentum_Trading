@@ -7,9 +7,13 @@ Fetches and processes Bank Nifty historical data
 
 import pandas as pd
 from datetime import datetime, timedelta
+from kiteconnect.exceptions import TokenException, NetworkException
 import config
 from indicators import TechnicalIndicators
 from database import DatabaseManager
+from logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class BankNiftyDataFetcher:
@@ -22,11 +26,11 @@ class BankNiftyDataFetcher:
         self.db = DatabaseManager()
 
     def fetch_historical_data(self, from_date, to_date, interval=None):
-        """Fetch historical data for given date range"""
+        """Fetch historical data for given date range with error handling"""
         interval = interval or config.DATA_INTERVAL
 
         try:
-            print(f"\nFetching data from {from_date} to {to_date}...")
+            logger.info(f"Fetching data from {from_date} to {to_date}...")
 
             data = self.kite.historical_data(
                 instrument_token=self.instrument_token,
@@ -37,14 +41,22 @@ class BankNiftyDataFetcher:
 
             if data:
                 df = pd.DataFrame(data)
-                print(f"✓ Fetched {len(df)} candles")
+                logger.info(f"✓ Fetched {len(df)} candles")
                 return df
             else:
-                print("No data received")
+                logger.warning("No data received")
                 return pd.DataFrame()
 
+        except TokenException as e:
+            logger.error(f"Token expired or invalid: {e}")
+            logger.error("Please run the login flow again to get a new token.")
+            raise
+        except NetworkException as e:
+            logger.error(f"Network error while fetching data: {e}")
+            logger.warning("Please check your internet connection and try again.")
+            return pd.DataFrame()
         except Exception as e:
-            print(f"Error fetching data: {e}")
+            logger.error(f"Error fetching data: {e}")
             return pd.DataFrame()
 
     def fetch_last_n_years(self, years=2):
@@ -79,33 +91,33 @@ class BankNiftyDataFetcher:
     def process_data(self, df):
         """Add RSI, signals, and PnL to dataframe"""
         if df.empty:
-            print("No data to process!")
-            return df
+            logger.warning("No data to process!")
+            return df, 0
 
-        print("\nProcessing data...")
+        logger.info("Processing data...")
 
         # Calculate RSI
         df['rsi'] = self.indicators.calculate_rsi(df)
-        print("✓ RSI calculated")
+        logger.info("✓ RSI calculated")
 
         # Generate signals
-        df['signal'] = self.indicators.generate_signals(df,rsi_oversold=20, rsi_overbought=50)
-        print("✓ Trading signals generated")
-        # Generate Returns
-        df["Returns"] = self.indicators.calculate_returns(df)
+        df['signal'] = self.indicators.generate_signals(df, rsi_oversold=config.RSI_OVERSOLD, rsi_overbought=config.RSI_OVERBOUGHT)
+        logger.info("✓ Trading signals generated")
 
+        # Generate Returns
+        df["returns"] = self.indicators.calculate_returns(df)
 
         # Calculate PnL
         df['pnl'] = self.indicators.calculate_pnl(df)
         PnL = df['pnl'].sum()
-        print("✓ PnL calculated")
+        logger.info("✓ PnL calculated")
 
         return df, PnL
 
     def save_to_database(self, df):
         """Save processed data to SQL database"""
         if df.empty:
-            print("No data to save!")
+            logger.warning("No data to save!")
             return
 
         self.db.save_data(df)

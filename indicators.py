@@ -76,39 +76,46 @@ class TechnicalIndicators:
     @staticmethod
     def calculate_pnl(df):
         """
-        Calculate PnL for each trade
+        Calculate PnL (percentage returns) for each period based on position
+
+        Logic:
+        - When BUY signal: Enter LONG position, pnl = 0 for that candle
+        - While in LONG: Accumulate returns for each candle
+        - When SELL signal: Exit position, include final return
+        - When no position: pnl = 0
 
         Args:
-            df: DataFrame with 'signal' and 'close' columns
+            df: DataFrame with 'signal', 'returns', and 'close' columns
 
         Returns:
-            List of PnL values
+            List of PnL values (percentage returns when in position, 0 otherwise)
         """
         pnl_list = []
         position = None
-        entry_price = 0
 
         for i in range(len(df)):
             signal = df['signal'].iloc[i]
-            current_price = df['close'].iloc[i]
+
+            # Get returns for current period (will be NaN for first row)
+            current_returns = df["returns"].iloc[i] if not pd.isna(df["returns"].iloc[i]) else 0
 
             if signal == 'BUY' and position is None:
+                # Enter LONG position
                 position = 'LONG'
-                entry_price = current_price
-                pnl_list.append(0)
+                pnl_list.append(0)  # No PnL on entry
 
             elif signal == 'SELL' and position == 'LONG':
-                returns = df["Returns"].iloc[i]
-                pnl_list.append(returns)
+                # Exit LONG position - include the return for this period
+                pnl_list.append(current_returns)
                 position = None
-                entry_price = 0
 
             else:
                 # Hold position or no position
                 if position == 'LONG':
-                    returns = df["Returns"].iloc[i]
-                    pnl_list.append(returns)
+                    # In position - accumulate returns
+                    pnl_list.append(current_returns)
                 else:
+                    # No position - no PnL
                     pnl_list.append(0)
 
         return pnl_list

@@ -10,6 +10,9 @@ import json
 import os
 from datetime import datetime
 import config
+from logger import get_logger
+
+logger = get_logger(__name__)
 
 
 class ZerodhaAuth:
@@ -24,9 +27,9 @@ class ZerodhaAuth:
     def get_login_url(self):
         """Generate login URL for manual authentication"""
         login_url = self.kite.login_url()
-        print(f"\nPlease login at: {login_url}")
-        print("\nAfter login, you'll be redirected to a URL.")
-        print("Copy the 'request_token' parameter from that URL.")
+        logger.info(f"Please login at: {login_url}")
+        logger.info("After login, you'll be redirected to a URL.")
+        logger.info("Copy the 'request_token' parameter from that URL.")
         return login_url
 
     def save_access_token(self, request_token):
@@ -46,11 +49,11 @@ class ZerodhaAuth:
                 json.dump(token_data, f, indent=4)
 
             self.kite.set_access_token(data['access_token'])
-            print("✓ Access token saved successfully!")
+            logger.info("✓ Access token saved successfully!")
             return data['access_token']
 
         except Exception as e:
-            print(f"Error saving token: {e}")
+            logger.error(f"Error saving token: {e}")
             raise
 
     def load_access_token(self):
@@ -61,14 +64,14 @@ class ZerodhaAuth:
                     token_data = json.load(f)
 
                 self.kite.set_access_token(token_data['access_token'])
-                print("✓ Access token loaded successfully!")
+                logger.info("✓ Access token loaded successfully!")
                 return token_data['access_token']
             else:
-                print("No saved token found. Please login first.")
+                logger.warning("No saved token found. Please login first.")
                 return None
 
         except Exception as e:
-            print(f"Error loading token: {e}")
+            logger.error(f"Error loading token: {e}")
             return None
 
     def is_token_valid(self):
@@ -76,7 +79,8 @@ class ZerodhaAuth:
         try:
             self.kite.profile()
             return True
-        except:
+        except Exception as e:
+            logger.debug(f"Token validation failed: {e}")
             return False
 
     def get_kite_instance(self):
